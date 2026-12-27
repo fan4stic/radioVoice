@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VoiceHub — Голосовые каналы</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <!-- Экран входа -->
+  <div id="login-screen" class="login-overlay">
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+            <line x1="12" x2="12" y1="19" y2="22"/>
+          </svg>
+        </div>
+        <div>
+          <h1>VoiceHub</h1>
+          <p>Голосовые комнаты для друзей</p>
+        </div>
+      </div>
+
+      <form id="login-form" class="login-form" autocomplete="off">
+        <label class="field">
+          <span>Ваш никнейм</span>
+          <input id="login-name" type="text" maxlength="28" placeholder="Например, Макс" required />
+        </label>
+
+        <label class="field" id="login-code-wrapper">
+          <span>Код приглашения</span>
+          <input id="login-code" type="password" placeholder="Введите код доступа" required />
+        </label>
+
+        <div id="login-error" class="form-error hidden" role="alert"></div>
+
+        <button id="login-submit" type="submit" class="btn btn-primary btn-full">
+          Войти на сервер
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Основной интерфейс -->
+  <div id="app-shell" class="app-shell hidden">
+    <!-- Левая панель: каналы и управление -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-header">
+        <div class="server-title">
+          <span class="server-dot"></span>
+          <span>VoiceHub</span>
+        </div>
+        <button id="btn-invite" class="icon-btn" title="Скопировать ссылку-приглашение" aria-label="Скопировать ссылку-приглашение">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+            <circle cx="9" cy="7" r="4"/>
+            <line x1="19" x2="19" y1="8" y2="14"/>
+            <line x1="22" x2="16" y1="11" y2="11"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="sidebar-scroll">
+        <div class="section-header">
+          <span>Голосовые каналы</span>
+          <button id="btn-new-channel" class="icon-btn icon-btn-sm" title="Создать канал" aria-label="Создать канал">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <line x1="12" y1="5" x2="12" y2="19"/>
+              <line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+          </button>
+        </div>
+
+        <div id="channel-list" class="channel-list"></div>
+
+        <div class="section-header section-header-spaced">
+          <span>Онлайн — <strong id="online-count">0</strong></span>
+        </div>
+        <div id="online-list" class="online-list"></div>
+      </div>
+
+      <!-- Статус активного звонка -->
+      <div id="voice-status-panel" class="voice-status-panel hidden">
+        <div class="voice-status-info">
+          <div class="voice-status-badge">
+            <span class="pulse-dot"></span>
+            <span id="voice-status-label">Голосовая связь</span>
+          </div>
+          <div id="voice-status-channel" class="voice-status-channel">Общая</div>
+        </div>
+        <button id="btn-disconnect-bar" class="icon-btn icon-btn-danger" title="Отключиться от канала" aria-label="Отключиться">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/>
+            <line x1="22" y1="2" x2="2" y2="22"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Нижняя панель пользователя -->
+      <div class="user-dock">
+        <div class="user-dock-profile">
+          <div id="self-avatar" class="avatar avatar-sm">?</div>
+          <div class="user-dock-meta">
+            <div id="self-name" class="user-dock-name">Гость</div>
+            <div id="self-substatus" class="user-dock-sub">В сети</div>
+          </div>
+        </div>
+        <div class="user-dock-actions">
+          <button id="btn-mute-dock" class="icon-btn" title="Выключить / включить микрофон (M)" aria-label="Микрофон">
+            <svg class="icon-mic-on" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+              <line x1="12" x2="12" y1="19" y2="22"/>
+            </svg>
+            <svg class="icon-mic-off hidden" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="2" x2="22" y1="2" y2="22"/>
+              <path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/>
+              <path d="M5 10v2a7 7 0 0 0 12 5"/>
+              <path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/>
+              <path d="M9 9v3a3 3 0 0 0 5.12 2.12"/>
+              <line x1="12" x2="12" y1="19" y2="22"/>
+            </svg>
+          </button>
+          <button id="btn-settings-dock" class="icon-btn" title="Настройки звука" aria-label="Настройки звука">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+            </svg>
+          </button>
+          <button id="btn-logout" class="icon-btn" title="Сменить ник / выйти" aria-label="Выйти">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+              <polyline points="16 17 21 12 16 7"/>
+              <line x1="21" x2="9" y1="12" y2="12"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Центральная зона: голосовой канал -->
+    <main class="stage-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="btn-mobile-menu" class="icon-btn mobile-only" aria-label="Меню каналов">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="3" y1="6" x2="21" y2="6"/>
+              <line x1="3" y1="12" x2="21" y2="12"/>
+              <line x1="3" y1="18" x2="21" y2="18"/>
+            </svg>
+          </button>
+          <svg class="topbar-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+          </svg>
+          <h2 id="stage-title">Выберите голосовой канал</h2>
+        </div>
+        <div class="topbar-right">
+          <span id="connection-pill" class="connection-pill">Подключено</span>
+          <button id="btn-mobile-chat" class="icon-btn mobile-only" aria-label="Чат">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Пустое состояние (когда не в голосовом канале) -->
+      <section id="stage-empty" class="stage-empty">
+        <div class="empty-card">
+          <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 18v-6a9 9 0 0 1 18 0v6"/>
+              <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>
+            </svg>
+          </div>
+          <h3>Готовы к созвону?</h3>
+          <p>Нажмите на любой голосовой канал слева, чтобы подключиться, или создайте новую комнату для друзей.</p>
+          <div class="empty-actions">
+            <button id="btn-quick-join" class="btn btn-primary">Зайти в «Общая»</button>
+            <button id="btn-quick-create" class="btn btn-secondary">Создать канал</button>
+          </div>
+          <p class="shortcut-hint">Подсказка: клавиша <kbd>M</kbd> быстро включает и выключает микрофон.</p>
+        </div>
+      </section>
+
+      <!-- Активный голосовой канал -->
+      <section id="stage-active" class="stage-active hidden">
+        <div id="participants-grid" class="participants-grid"></div>
+
+        <div class="stage-controls">
+          <button id="btn-stage-mute" class="control-fab" title="Микрофон (M)">
+            <svg class="icon-mic-on" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+              <line x1="12" x2="12" y1="19" y2="22"/>
+            </svg>
+            <svg class="icon-mic-off hidden" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="2" x2="22" y1="2" y2="22"/>
+              <path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/>
+              <path d="M5 10v2a7 7 0 0 0 12 5"/>
+              <path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/>
+              <path d="M9 9v3a3 3 0 0 0 5.12 2.12"/>
+              <line x1="12" x2="12" y1="19" y2="22"/>
+            </svg>
+            <span id="stage-mute-label">Микрофон вкл</span>
+          </button>
+
+          <button id="btn-stage-settings" class="control-fab" title="Настройки аудио">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="4" y1="21" x2="4" y2="14"/>
+              <line x1="4" y1="10" x2="4" y2="3"/>
+              <line x1="12" y1="21" x2="12" y2="12"/>
+              <line x1="12" y1="8" x2="12" y2="3"/>
+              <line x1="20" y1="21" x2="20" y2="16"/>
+              <line x1="20" y1="12" x2="20" y2="3"/>
+              <line x1="1" y1="14" x2="7" y2="14"/>
+              <line x1="9" y1="8" x2="15" y2="8"/>
+              <line x1="17" y1="16" x2="23" y2="16"/>
+            </svg>
+            <span>Аудио</span>
+          </button>
+
+          <button id="btn-stage-leave" class="control-fab control-fab-danger" title="Отключиться от голосового канала">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/>
+              <line x1="22" y1="2" x2="2" y2="22"/>
+            </svg>
+            <span>Выйти</span>
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Правая панель: текстовый чат -->
+    <aside id="chat-panel" class="chat-panel">
+      <div class="chat-header">
+        <div class="chat-title">
+          <span class="chat-hash">#</span>
+          <span>общий-чат</span>
+        </div>
+        <button id="btn-close-chat-mobile" class="icon-btn mobile-only" aria-label="Закрыть чат">✕</button>
+      </div>
+
+      <div id="chat-messages" class="chat-messages"></div>
+
+      <form id="chat-form" class="chat-form" autocomplete="off">
+        <input id="chat-input" type="text" maxlength="1000" placeholder="Написать в общий чат..." />
+        <button type="submit" class="btn-send" aria-label="Отправить">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="22" y1="2" x2="11" y2="13"/>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+          </svg>
+        </button>
+      </form>
+    </aside>
+  </div>
+
+  <!-- Модальное окно создания канала -->
+  <div id="modal-channel" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-channel-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-channel-title">Новый голосовой канал</h3>
+        <button class="icon-btn modal-close" data-close-modal="modal-channel" aria-label="Закрыть">✕</button>
+      </div>
+      <form id="create-channel-form">
+        <label class="field">
+          <span>Название канала</span>
+          <input id="new-channel-name" type="text" maxlength="36" placeholder="Например, Киновечер или Dota" required />
+        </label>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="modal-channel">Отмена</button>
+          <button type="submit" class="btn btn-primary">Создать</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Модальное окно настроек звука -->
+  <div id="modal-audio" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-audio-title">
+    <div class="modal-card modal-card-wide">
+      <div class="modal-header">
+        <h3 id="modal-audio-title">Настройки звука</h3>
+        <button class="icon-btn modal-close" data-close-modal="modal-audio" aria-label="Закрыть">✕</button>
+      </div>
+
+      <div class="settings-body">
+        <label class="field">
+          <span>Микрофон (устройство ввода)</span>
+          <select id="select-mic"></select>
+        </label>
+
+        <div class="mic-meter-block">
+          <div class="mic-meter-header">
+            <span>Уровень сигнала микрофона</span>
+            <span id="mic-meter-status" class="muted-text">Подключитесь к каналу или нажмите «Проверить»</span>
+          </div>
+          <div class="mic-meter-track">
+            <div id="mic-meter-fill" class="mic-meter-fill"></div>
+          </div>
+          <button id="btn-test-mic" type="button" class="btn btn-secondary btn-sm">Проверить микрофон</button>
+        </div>
+
+        <label class="field">
+          <span>Наушники / динамики (устройство вывода)</span>
+          <select id="select-output"></select>
+          <small id="output-device-note" class="field-hint hidden">
+            Выбор устройства вывода поддерживается в Chrome, Edge и Opera.
+          </small>
+        </label>
+
+        <div class="toggle-group">
+          <label class="toggle-row">
+            <div>
+              <strong>Шумоподавление</strong>
+              <span>Убирает фоновый шум клавиатуры и вентилятора</span>
+            </div>
+            <input id="toggle-noise" type="checkbox" checked />
+          </label>
+
+          <label class="toggle-row">
+            <div>
+              <strong>Эхоподавление</strong>
+              <span>Предотвращает попадание звука из колонок в микрофон</span>
+            </div>
+            <input id="toggle-echo" type="checkbox" checked />
+          </label>
+
+          <label class="toggle-row">
+            <div>
+              <strong>Звуки уведомлений</strong>
+              <span>Короткий сигнал при входе/выходе участников и переключении микрофона</span>
+            </div>
+            <input id="toggle-sounds" type="checkbox" checked />
+          </label>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-close-modal="modal-audio">Готово</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Скрытый контейнер для служебных аудио-элементов WebRTC -->
+  <div id="audio-sink-container" class="sr-only" aria-hidden="true"></div>
+
+  <!-- Уведомления -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>
